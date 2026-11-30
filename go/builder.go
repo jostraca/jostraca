@@ -336,6 +336,12 @@ func (j *J) InjectP(p InjectProps, body func(*J)) {
 	if j.st.err != nil {
 		return
 	}
+	// Filtered before its markers are checked, as FragmentP is: TS's cmp()
+	// asks the filter before the component body validates anything, so a
+	// refused Inject cannot fail the run.
+	if j.filteredKind(KindInject, p.Name) {
+		return
+	}
 	// Mirrors markersOf in ts/src/cmp/Inject.ts: a pair with exactly one
 	// empty marker is rejected, a fully empty pair means "not supplied".
 	// An empty marker is a zero-width match, not a marker — it used to hang
@@ -356,7 +362,7 @@ func (j *J) InjectP(p InjectProps, body func(*J)) {
 		Path:    childPath(j.cur, p.Name),
 		Meta:    map[string]any{},
 	}
-	j.attachAndDescend(n, body)
+	j.descend(n, body)
 }
 
 // FragmentProps configures Fragment.
@@ -659,7 +665,8 @@ func (j *J) ListItemsP(p ListItemsProps, body func(j *J, it ListItemProps)) {
 // attachAndDescend is the shared 5-step body: append the node, set root
 // on first call, recurse with a child *J. Used by every component
 // method that allocates a node.
-// filtered reports whether the enclosing Fragment rejects this node.
+// filtered reports whether the parent's filter, a Fragment's or a
+// Project's, rejects this node.
 //
 // TS consults its filter at `cmp()`, which EVERY component -- built-in and
 // user-authored alike -- is wrapped in, so a rejected child never allocates
@@ -675,8 +682,8 @@ func (j *J) filtered(n *Node) bool {
 // filteredKind asks the same question before a node exists, which matters
 // for any component that does work while building one. TS rejects at
 // `cmp()`, BEFORE the component's function body runs, so anything the body
-// would have done -- rendering a template, running a user ReplaceFunc --
-// must not happen on a pass that rejects it.
+// would have done -- rendering a template, running a user ReplaceFunc,
+// refusing a malformed prop -- must not happen on a pass that rejects it.
 func (j *J) filteredKind(k Kind, name string) bool {
 	return j.cur != nil && j.cur.Filter != nil && !j.cur.Filter(kindName(k), name)
 }
@@ -685,7 +692,12 @@ func (j *J) attachAndDescend(n *Node, body func(*J)) {
 	if j.filtered(n) {
 		return
 	}
+	j.descend(n, body)
+}
 
+// descend is attachAndDescend for a component that has already asked the
+// filter, so that no filter is asked twice about one child.
+func (j *J) descend(n *Node, body func(*J)) {
 	if j.cur != nil {
 		j.cur.Children = append(j.cur.Children, n)
 	}

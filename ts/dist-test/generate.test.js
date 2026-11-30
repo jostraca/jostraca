@@ -447,6 +447,29 @@ const tmpdir = () => Fs.mkdtempSync(Path.join(Os.tmpdir(), 'jostraca-generate-')
             Assert.deepEqual(calls.map((c) => c.ctx), [true, true, true, true]);
             Assert.deepEqual(files, ['/out/a.txt', '/out/c.txt', '/out/go.txt']);
         });
+        // A refused child is never checked either, since cmp() asks the filter
+        // before the component validates its props: a refused Inject with half
+        // a marker pair, or a refused Fragment or CopyFiles with no source,
+        // cannot fail the run. And each child is asked about once.
+        (0, node_test_1.test)('a-refused-child-is-not-checked', async () => {
+            const asked = {};
+            const { vol } = await run(filter(({ component, props }) => {
+                const key = component.name + ':' + (props.name ?? props.to ?? '');
+                asked[key] = (asked[key] ?? 0) + 1;
+                return 'File' === component.name || 'ok.txt' === props.name;
+            }), () => (0, __1.Project)({}, () => {
+                (0, __1.Inject)({ name: 'bad.txt', markers: ['x', ''] }, () => (0, __1.Content)('X'));
+                (0, __1.Fragment)({ from: '/nope.txt' });
+                (0, __1.CopyFiles)({ from: '/nope.txt', to: 'c.txt' });
+                (0, __1.Inject)({ name: 'ok.txt' }, () => (0, __1.Content)('NEW'));
+                (0, __1.File)({ name: 'a.txt' }, () => (0, __1.Content)('A'));
+            }), { vol: { '/out/ok.txt': 'a\n#--START--#\nold\n#--END--#\nz\n' } });
+            Assert.deepEqual(asked, {
+                'Inject:bad.txt': 1, 'Fragment:': 1, 'CopyFiles:c.txt': 1,
+                'Inject:ok.txt': 1, 'File:a.txt': 1,
+            });
+            Assert.equal(vol['/out/ok.txt'], 'a\n#--START--#\nNEW\n#--END--#\nz\n');
+        });
         (0, node_test_1.test)('every-project-asks-it', async () => {
             const asked = [];
             const { files } = await run(filter(({ component, props }) => {

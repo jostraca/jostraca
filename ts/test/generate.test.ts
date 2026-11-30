@@ -501,6 +501,30 @@ describe('generate', () => {
       Assert.deepEqual(files, ['/out/a.txt', '/out/c.txt', '/out/go.txt'])
     })
 
+    // A refused child is never checked either, since cmp() asks the filter
+    // before the component validates its props: a refused Inject with half
+    // a marker pair, or a refused Fragment or CopyFiles with no source,
+    // cannot fail the run. And each child is asked about once.
+    test('a-refused-child-is-not-checked', async () => {
+      const asked: Record<string, number> = {}
+      const { vol } = await run(filter(({ component, props }) => {
+        const key = component.name + ':' + (props.name ?? props.to ?? '')
+        asked[key] = (asked[key] ?? 0) + 1
+        return 'File' === component.name || 'ok.txt' === props.name
+      }), () => Project({}, () => {
+        Inject({ name: 'bad.txt', markers: ['x', ''] }, () => Content('X'))
+        Fragment({ from: '/nope.txt' })
+        CopyFiles({ from: '/nope.txt', to: 'c.txt' })
+        Inject({ name: 'ok.txt' }, () => Content('NEW'))
+        File({ name: 'a.txt' }, () => Content('A'))
+      }), { vol: { '/out/ok.txt': 'a\n#--START--#\nold\n#--END--#\nz\n' } })
+      Assert.deepEqual(asked, {
+        'Inject:bad.txt': 1, 'Fragment:': 1, 'CopyFiles:c.txt': 1,
+        'Inject:ok.txt': 1, 'File:a.txt': 1,
+      })
+      Assert.equal(vol['/out/ok.txt'], 'a\n#--START--#\nNEW\n#--END--#\nz\n')
+    })
+
     test('every-project-asks-it', async () => {
       const asked: string[] = []
       const { files } = await run(filter(({ component, props }) => {

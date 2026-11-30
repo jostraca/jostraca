@@ -100,6 +100,41 @@ func TestProjectFilterIsToldKindAndName(t *testing.T) {
 	expectFiles(t, files, []string{"/out/a.txt", "/out/c.txt", "/out/go.txt"})
 }
 
+// A refused child is never checked either, since TS's cmp() asks the
+// filter before the component body validates its props: a refused Inject
+// with half a marker pair, or a refused Fragment or CopyFiles with no
+// source, cannot fail the run. And each child is asked about once.
+func TestProjectFilterRefusedChildIsNotChecked(t *testing.T) {
+	asked := map[string]int{}
+	mem := NewMemFS()
+	_ = mem.WriteFile("/out/ok.txt", []byte("a\n#--START--#\nold\n#--END--#\nz\n"))
+	_, err := New(WithFS(mem), WithFolder("/out"),
+		WithNow(func() int64 { return 1735689600000 })).Generate(
+		callFilter(func(kind, name string) bool {
+			asked[kind+":"+name]++
+			return kind == "file" || name == "ok.txt"
+		}), func(j *J) {
+			j.Project(ProjectProps{}, func(j *J) {
+				j.InjectP(InjectProps{Name: "bad.txt", Markers: [2]string{"x", ""}}, nil)
+				j.Fragment(FragmentProps{From: "/nope.txt"}, nil)
+				j.CopyFiles(CopyFilesProps{From: "/nope.txt", To: "c.txt"})
+				j.Inject("ok.txt", func(j *J) { j.Content("NEW") })
+				j.File("a.txt", func(j *J) { j.Content("A") })
+			})
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{
+		"inject:bad.txt": 1, "fragment:": 1, "copy:c.txt": 1, "inject:ok.txt": 1, "file:a.txt": 1}
+	if !reflect.DeepEqual(asked, want) {
+		t.Errorf("asked %v\nwant  %v", asked, want)
+	}
+	if got, _ := mem.ReadFile("/out/ok.txt"); string(got) != "a\n#--START--#\nNEW\n#--END--#\nz\n" {
+		t.Errorf("ok.txt: %q", got)
+	}
+}
+
 func TestProjectFilterEveryProjectAsks(t *testing.T) {
 	var asked []string
 	files := projectFilterGen(t, nil, callFilter(func(kind, name string) bool {
