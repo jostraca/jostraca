@@ -247,6 +247,38 @@ levels as the TypeScript console logger does: `Trace`, `Debug` and
 error, each as one `<ISO time> LEVEL <args>` line. `DefaultLog{Out: w}`
 sends every level to `w`.
 
+`Options.Debug` is `any`, and holds the values TypeScript's
+[`debug`](reference-options.md#debug) takes: `false` records no
+callsite, and `true` or a non-empty string records one. `nil` and `""`
+mean "not supplied", so the global value stands, while a per-call
+`false` switches a global `Debug` off. What is recorded, and the
+default, differ from TypeScript, as the
+[deviations](#deviations-from-typescript) say.
+
+`Options.Cmp.Project.Filter` is TypeScript's
+[`cmp.Project.filter`](reference-options.md#cmpprojectfilter), as a
+`FilterFunc`:
+
+<!-- test: skip a Go sample; the filter is pinned by go/project_filter_test.go and the project_filter parity snapshot -->
+```go
+res, err := j.Generate(jostraca.Options{
+	Cmp: jostraca.CmpOptions{Project: jostraca.ProjectCmpOptions{
+		Filter: func(kind, name string) bool { return name != "docs" },
+	}},
+}, root)
+```
+
+Each `Project` asks it about each component it is about to define
+directly, with the child's kind and name, and does not define one it
+answers `false` for. The kind is the kind of node the child makes:
+`folder`, `file`, `project`, `copy` and the rest, with `content` for a
+`Content` or a `Line` and `none` for a `Cmp` or a `ListItems`. The name
+is a `Folder`, `File`, `Inject` or `Slot` name, a `Content` or `Line`
+`Name`, a `CopyFiles` `To`, or the name given to `Cmp`. A `Fragment` and
+a `ListItems` pass `""`. A per-call filter replaces the global one.
+`OptionsFromMap` takes a `FilterFunc`, or a `func(string, string) bool`,
+under `cmp.Project.filter`.
+
 `OptionsFromMap` builds an `Options` from a decoded JSON or YAML map,
 for configuration that arrives as data. The map is validated by the
 same closed schema as the TypeScript options, through the Go port of
@@ -329,12 +361,13 @@ filesystem and returned `Vol` and `FS` as `nil` with no error, so a
 TypeScript in-memory test translated across by keeping `mem` and `vol`
 passed while writing to the working directory. See #37.
 
-### Per-call `Cmp` and `Name` are dropped
+### Per-call `Cmp.Copy` and `Name` are dropped
 
 The option merge copies `Folder`, `Meta`, `FS`, `Now`, `Log`, `Debug`,
-`Model`, `Build`, `Mem`, `Vol`, `Existing`, `Control` and `Exclude` from
-the `Generate` call. It does **not** copy `Cmp` or `Name`, and there is
-no `WithCmp`. Verified with a `Copy` and an ignore pattern:
+`Model`, `Build`, `Mem`, `Vol`, `Existing`, `Control`, `Exclude` and
+`Cmp.Project.Filter` from the `Generate` call. It does **not** copy
+`Cmp.Copy` or `Name`, and there is no `WithCmp`. Verified with a `Copy`
+and an ignore pattern:
 
 | where the ignore list was set | what was copied |
 |---|---|
@@ -353,7 +386,8 @@ j := jostraca.New(
 ```
 
 TypeScript has no equivalent hole: `cmp` is an ordinary option and the
-per-call value reaches the copy operation.
+per-call value reaches the copy operation. The project filter does reach
+the run from the call, as it does there.
 
 Two fields invert their TypeScript counterparts so that Go's zero value
 matches the TypeScript default:
@@ -572,9 +606,20 @@ is no sort-by-property in Go.
   as an empty one. Only `[]any` merges by index; a typed slice such as
   `[]string` takes the right-wins path, as does any value carrying a type
   of its own—which is TypeScript's custom-constructor rule.
-- **The option merge drops per-call `Cmp` and `Name`**, so
+- **The option merge drops per-call `Cmp.Copy` and `Name`**, so
   `cmp.Copy.ignore` has to be set on `New`. Described earlier, with what to
-  do instead, and in `go/README.md`'s deviations list too.
+  do instead, and in `go/README.md`'s deviations list too. A per-call
+  `Cmp.Project.Filter` is honoured.
+- `Debug` records the name a `Cmp` was given, on that `Cmp`'s node and
+  no other; TypeScript records a stack trace on every node. `nil`, the
+  zero value, is off here, where TypeScript's omitted `debug` is the
+  string `'.'` and so on. Neither port puts a recorded callsite in an
+  error.
+- A project filter is a `FilterFunc`, told the child's kind and name, as
+  a `Fragment`'s filter is. TypeScript's is told the whole call: the
+  props, the children and the component itself. So a `Content` and a
+  `Line` both report `content`, and a `ListItems` reports `none` with no
+  name, where TypeScript names each component.
 - A user component that *wraps* a `Slot` is broken in TypeScript—the
   slot name is never collected and the marker survives verbatim—and Go
   matches it. `J.Cmp` allocates a `kind: 'none'` node and passes through

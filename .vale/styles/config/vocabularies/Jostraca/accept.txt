@@ -65,6 +65,7 @@ templated
 tokenizer
 umask
 [Tt]ruthy
+[Ff]alsy
 
 # People and algorithms cited in the reference pages.
 Hirschberg

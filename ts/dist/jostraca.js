@@ -148,7 +148,10 @@ const OptionsShape = (0, shape_1.Shape)({
     fs: (0, shape_1.Skip)(Function), // File system API. Default: `node:fs`.
     now: (0, shape_1.Skip)((0, shape_1.Nullable)(Function)), // Provide current time.
     log: (0, shape_1.Skip)((0, shape_1.Fault)(LOG_FAULT, (0, shape_1.Check)(isLogger))), // Logging interface.
-    debug: (0, shape_1.Skip)('info'), // Generate additional debugging information.
+    // Record where each component was called, on its node. Truthy records,
+    // `false` does not, and omitted it is the string '.', so on: a stack
+    // trace per node is what a large tree pays for by default.
+    debug: (0, shape_1.Skip)((0, shape_1.Nof)(1, String, Boolean)),
     // Skip, like `control` below: a literal default would be injected into
     // every per-call options object and beat the global value.
     exclude: (0, shape_1.Skip)(Boolean), // Exclude modified output files. Default: `false`.
@@ -168,7 +171,11 @@ const OptionsShape = (0, shape_1.Shape)({
     cmp: {
         Copy: {
             ignore: [(0, shape_1.Nof)(1, String, RegExp)]
-        }
+        },
+        Project: {
+            // Asked about each component a Project is about to define directly.
+            filter: (0, shape_1.Skip)(Function),
+        },
     },
     // Each key is Skip so that shape does NOT inject a default here. A literal
     // default would be injected into EVERY per-call options object, including an

@@ -67,9 +67,14 @@ component built with [`cmp()`](#cmp).
    no context, it throws (see [Errors](#errors));
 2. normalises its arguments (below);
 3. sets `props.ctx$` on the props object you passed, mutating it;
-4. appends a node to the current parent and makes that node current for
-   the duration of the call;
-5. returns whatever the wrapped function returned.
+4. asks the current parent's filter about the call, if the parent has
+   one, and returns `undefined` with no node when the answer is falsy. A
+   `Fragment` sets one while it fills its slots, and a `Project` takes
+   [`cmp.Project.filter`](reference-options.md#cmpprojectfilter);
+5. appends a node to the current parent and makes that node current for
+   the duration of the call, recording the
+   [callsite](reference-options.md#debug) on it while `debug` is truthy;
+6. returns whatever the wrapped function returned.
 
 ### Call forms
 
@@ -110,7 +115,7 @@ Present on every component's props:
 | `meta` | global `meta` merged with generate `meta` |
 | `opts` | the validated generate options |
 | `log` | `{trace, debug, info, warn, error, fatal}` |
-| `debug` | debug level string, default `'.'` |
+| `debug` | the [`debug`](reference-options.md#debug) option: a boolean or a string, `'.'` when omitted |
 | `node` | the node being built |
 | `children` | that node's child array |
 | `root` | the synthetic root node |
@@ -171,6 +176,12 @@ Project(props, children)
 
 Project is the only container that passes its props to its children:
 each child function is called with `props` as its argument.
+
+When the run sets [`cmp.Project.filter`](reference-options.md#cmpprojectfilter),
+a `Project` asks it about each component it is about to define directly,
+and does not define one it answers falsy for. Every `Project` asks it,
+including one nested in another, and nothing below a direct child is
+asked.
 
 A `Project`'s folder applies to its own subtree only. Its `folder` joins
 the base output folder, not the enclosing `Folder`, so a `Project`

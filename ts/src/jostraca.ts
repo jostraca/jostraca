@@ -18,9 +18,11 @@ import type {
   OpDef,
   Component,
   CmpContext,
+  CmpCall,
   CmpProps,
   CmpChild,
   CmpChildren,
+  ProjectFilter,
   Log,
   JostracaResult,
   CheckDrift,
@@ -159,7 +161,11 @@ const OptionsShape = Shape({
   now: Skip(Nullable(Function)) as any, // Provide current time.
 
   log: Skip(Fault(LOG_FAULT, Check(isLogger))) as any, // Logging interface.
-  debug: Skip('info'), // Generate additional debugging information.
+
+  // Record where each component was called, on its node. Truthy records,
+  // `false` does not, and omitted it is the string '.', so on: a stack
+  // trace per node is what a large tree pays for by default.
+  debug: Skip(Nof(1, String, Boolean)),
 
   // Skip, like `control` below: a literal default would be injected into
   // every per-call options object and beat the global value.
@@ -184,7 +190,11 @@ const OptionsShape = Shape({
   cmp: {
     Copy: {
       ignore: [Nof(1, String, RegExp)] as any[]
-    }
+    },
+    Project: {
+      // Asked about each component a Project is about to define directly.
+      filter: Skip(Function) as unknown as ProjectFilter | undefined,
+    },
   },
 
   // Each key is Skip so that shape does NOT inject a default here. A literal
@@ -718,9 +728,11 @@ export type {
   CheckResult,
   Component,
   CmpContext,
+  CmpCall,
   CmpProps,
   CmpChild,
   CmpChildren,
+  ProjectFilter,
   Node,
   Existing,
   CmpTreeNode,

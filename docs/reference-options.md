@@ -38,13 +38,14 @@ Jostraca Options: Validation failed for object "{folder:/out,bogus:1}" because t
 | `fs` | `() => FS` | `node:fs` | Filesystem provider factory. |
 | `now` | `() => number` | `Date.now` | Clock. Pin it for reproducible output. Anything but a function, or `null` for the default, is refused. |
 | `log` | `Log` | a console logger | Receives `log.debug` warnings, and nothing else, so it must have a `debug` function; anything else is refused. `null` is the default. The console logger prints each call as `<ISO time> LEVEL <args>`: `trace`, `debug` and `info` to standard output, the rest to standard error. |
-| `debug` | `string` | `'.'` | Must be a string; a boolean throws. Truthy makes `cmp()` stamp a callsite on each node. |
+| `debug` | `boolean \| string` | `'.'` | Truthy makes `cmp()` record a callsite on each node, and `false` records none. An empty string is refused. See [`debug`](#debug). |
 | `build` | `boolean` | `true` | Run the build phase. `false` runs define only and writes nothing. |
 | `mem` | `boolean` |—| Generate onto an in-memory filesystem. |
 | `vol` | `object` |—| Seed for the in-memory filesystem: each value a string or `Buffer` (a file, empty allowed) or `null` (an empty directory). Anything else is refused. Does nothing without `mem`. |
 | `existing` | `{txt, bin}` | see below | What to do with a file that already exists. |
 | `control` | `{dryrun, duplicate, version}` | see below | See [Control](#control). |
 | `cmp.Copy.ignore` | `(RegExp \| string)[]` | `[/~$/]` | Extra names for `Copy` to skip. A string is a regular expression source, the form JSON configuration can carry; an empty string or any other value is refused. |
+| `cmp.Project.filter` | `(call) => unknown` |—| Asked about each component a `Project` is about to define directly, and one it answers falsy for is not defined. Anything but a function is refused. See [`cmp.Project.filter`](#cmpprojectfilter). |
 | `exclude` | `boolean` | `false` | Skip output files modified since the last build. See [`exclude`](#exclude). |
 
 `fs` takes a factory, not a filesystem, and `FS` is a small contract
@@ -65,11 +66,6 @@ before each call, so a partial provider is legitimate. Everything is
 synchronous, and `node:fs` satisfies the contract—but it is the
 FACTORY that is the option, so pass `fs: () => nodeFs` rather than
 `fs: nodeFs`. The bare module fails options validation.
-
-`debug` is worth a note. Its shape declares `'info'` as an example
-value, not as a default, so nothing sets it when you omit it and the
-fallback is the string `'.'`—which is truthy. Debug callsite stamping
-is therefore **on** by default.
 
 `now` is sampled more than once. A run samples it once for `when`, once
 per filesystem call the file handler makes, once per recorded action,
@@ -823,6 +819,74 @@ build.
 One limit: `Inject` does not honour it. The equivalent block in the
 inject operation is commented out in the source, so an injection runs
 regardless.
+
+## `debug`
+
+`debug` decides whether each node records where its component was
+called. A node that records one holds the stack trace of the call in
+`node.meta.debug.callsite`, which begins `Error: component: <name>`.
+
+The value is a boolean or a non-empty string: truthy records, and
+`false` does not. Omitted, it is the string `'.'`, so recording is
+**on** by default, and every node holds a stack trace for as long as
+the tree is held. A per-call value beats the global one, a per-call
+`false` included.
+
+Nothing in Jostraca reads a recorded callsite, and no error carries one
+(see [Errors](#errors)). A debugger can, and so can a component that
+walks the tree from `props.ctx$.root`.
+
+## `cmp.Project.filter`
+
+A function each `Project` asks about each component it is about to
+define directly, before that component runs. A component it answers
+falsy for is not defined: it makes no node, its body does not run, and
+nothing under it is written. Only direct children are asked, so the
+components inside a kept `Folder` are not, and neither is anything
+outside a `Project`.
+
+The filter is called with one object, the call it is asked about:
+
+| key | value |
+|---|---|
+| `props` | the props as called, with `ctx$` already written in |
+| `children` | the children as passed: a function, a list of them, text, or `null` |
+| `component` | the component's own function, whose `name` says which it is: `'Folder'`, `'File'`, or the name of a function given to `cmp()`. `Copy` and `List` report `'CopyFiles'` and `'ListItems'`. |
+
+Every `Project` in the run asks it, a nested one included. A per-call
+filter replaces a global one, and a call that sets none uses the global
+filter. The type is exported as `ProjectFilter`, and its argument as
+`CmpCall`.
+
+This run defines `src` and never calls the body of `docs`:
+
+<!-- test: scenario project-filter -->
+
+<!-- test: run -->
+```js
+import { Jostraca, Project, Folder, File, Content } from 'jostraca'
+
+await Jostraca({ now: () => 1735689600000 }).generate({
+  folder: './out',
+  cmp: { Project: { filter: ({ props }) => 'docs' !== props.name } },
+}, () => {
+  Project({}, () => {
+    Folder({ name: 'src' }, () => File({ name: 'a.txt' }, () => Content('A')))
+    Folder({ name: 'docs' }, () => File({ name: 'b.txt' }, () => Content('B')))
+  })
+})
+```
+
+<!-- test: out -->
+```text
+src/a.txt
+```
+
+A filter that keeps a different part of the tree on each run generates
+one tree in several runs, and no run holds more of it than its own
+part. Each run writes the [meta log](#the-jostraca-folder) afresh with
+only the files that run wrote, so after the last run it lists that
+run's files alone.
 
 ## Errors
 

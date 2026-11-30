@@ -25,7 +25,11 @@ options-existing-txt-conflict-number	options	[{"existing":{"txt":{"conflict":5}}
 options-existing-bin-conflict	options	[{"existing":{"bin":{"conflict":"fail"}}}]	-	Jostraca Options (`existing` property): Validation failed for property "bin" with object "{conflict:fail}" because the property "conflict" is not allowed.
 options-folder-empty	options	[{"folder":""}]	-	Jostraca Options: Validation failed for property "folder" with string "" because an empty string is not allowed.
 options-folder-number	options	[{"folder":1}]	-	Jostraca Options: Validation failed for property "folder" with number "1" because the number is not of type string.
-options-debug-boolean	options	[{"debug":true}]	-	Jostraca Options: Validation failed for property "debug" with boolean "true" because the boolean is not of type string.
+options-debug-true	options	[{"debug":true}]	"ok"	
+options-debug-false	options	[{"debug":false}]	"ok"	
+options-debug-number	options	[{"debug":5}]	-	Jostraca Options: Value "5" for property "debug" satisfies 0 of: String, Boolean; the count must be 1.
+options-debug-null	options	[{"debug":null}]	-	Jostraca Options: Value "null" for property "debug" satisfies 0 of: String, Boolean; the count must be 1.
+options-debug-empty	options	[{"debug":""}]	-	Jostraca Options: Validation failed for property "debug" with string "" because an empty string is not allowed.
 options-mem-string	options	[{"mem":"yes"}]	-	Jostraca Options: Validation failed for property "mem" with string "yes" because the string is not of type boolean.
 options-build-number	options	[{"build":1}]	-	Jostraca Options: Validation failed for property "build" with number "1" because the number is not of type boolean.
 options-exclude-string	options	[{"exclude":"x"}]	-	Jostraca Options: Validation failed for property "exclude" with string "x" because the string is not of type boolean.
@@ -33,6 +37,10 @@ options-model-array	options	[{"model":[]}]	-	Jostraca Options: Validation failed
 options-meta-number	options	[{"meta":5}]	-	Jostraca Options: Validation failed for property "meta" with number "5" because the number is not of type object.
 options-cmp-unknown	options	[{"cmp":{"bogus":1}}]	-	Jostraca Options: Validation failed for property "cmp" with object "{bogus:1}" because the property "bogus" is not allowed.
 options-cmp-copy-ignore-string	options	[{"cmp":{"Copy":{"ignore":"x"}}}]	-	Jostraca Options: Validation failed for property "cmp.Copy.ignore" with string "x" because the string is not of type array.
+options-cmp-project-empty	options	[{"cmp":{"Project":{}}}]	"ok"	
+options-cmp-project-unknown	options	[{"cmp":{"Project":{"bogus":1}}}]	-	Jostraca Options: Validation failed for property "cmp.Project" with object "{bogus:1}" because the property "bogus" is not allowed.
+options-cmp-project-filter-number	options	[{"cmp":{"Project":{"filter":1}}}]	-	Jostraca Options: Validation failed for property "cmp.Project.filter" with number "1" because the number is not of type function.
+options-cmp-project-filter-null	options	[{"cmp":{"Project":{"filter":null}}}]	-	Jostraca Options: Validation failed for property "cmp.Project.filter" with value "null" because the value is not of type function.
 options-vol-number	options	[{"vol":{"a":5}}]	-	Jostraca Options: Value "5" for property "vol.a" satisfies 0 of: String, Buffer, null; the count must be 1.
 options-vol-object	options	[{"vol":{"a":{"b":1}}}]	-	Jostraca Options: Value "{b:1}" for property "vol.a" satisfies 0 of: String, Buffer, null; the count must be 1.
 options-cmp-copy-ignore-number	options	[{"cmp":{"Copy":{"ignore":[1]}}}]	-	Jostraca Options: Value "1" for property "cmp.Copy.ignore.0" satisfies 0 of: String, RegExp; the count must be 1.

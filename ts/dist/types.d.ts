@@ -94,10 +94,33 @@ type Node = {
     exclude?: boolean | string | RegExp | (string | RegExp)[];
     mode?: number;
     indent?: string | number;
-    filter?: (props: any, children: any, component: any) => boolean;
+    filter?: (call: CmpCall) => unknown;
     fullpath?: string;
     replace?: Record<string, any>;
 };
+/**
+ * One component call, as a node's filter sees it: before the component
+ * runs, so before it has a node of its own.
+ */
+type CmpCall = {
+    /** The props as called, with `ctx$` already written in. */
+    props: any;
+    /** The children as passed: a function, a list of them, text, or null. */
+    children: any;
+    /**
+     * The component's own function. Its `name` says which component it
+     * is: `'Folder'`, `'File'`, `'Content'`, or the name of a function
+     * given to `cmp()`. `Copy` and `List` are `'CopyFiles'` and
+     * `'ListItems'`.
+     */
+    component: Function;
+};
+/**
+ * The `cmp.Project.filter` option. Each `Project` asks it about each
+ * component it is about to define directly, and does not define one it
+ * answers falsy for: no node, and the component never runs.
+ */
+type ProjectFilter = (call: CmpCall) => unknown;
 type OpStep = (node: Node, ctx$: any, buildctx: any) => Promise<any> | void;
 type OpDef = {
     before: OpStep;
@@ -129,7 +152,8 @@ type CmpContext = {
     folder: string;
     fs: () => FST;
     log: Log;
-    debug: boolean;
+    /** The `debug` option: truthy, the `'.'` default included, records callsites. */
+    debug: string | boolean;
     now: () => number;
     content: any;
 };
@@ -200,4 +224,4 @@ type FileEntry = {
     copy?: string;
 };
 type Audit = [string, any][];
-export type { JostracaResult, CheckDrift, CheckResult, Node, OpStep, OpDef, Component, CmpContext, CmpProps, CmpChild, CmpChildren, Log, FileEntry, FST, Audit, };
+export type { JostracaResult, CheckDrift, CheckResult, Node, OpStep, OpDef, Component, CmpCall, ProjectFilter, CmpContext, CmpProps, CmpChild, CmpChildren, Log, FileEntry, FST, Audit, };

@@ -123,7 +123,9 @@ func clipUTF16(s string, limit int) string {
 }
 
 // NodeError wraps any build-phase error with context about which step and
-// path produced it. Callsite is populated when Options.Debug is set.
+// path produced it. Callsite is the callsite the failing node recorded,
+// and only a Cmp's node records one, which never fails itself: it is
+// empty, as TS's err.callsite is.
 type NodeError struct {
 	Step     string
 	Path     []string

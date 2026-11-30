@@ -10,12 +10,19 @@ import (
 // Options carries every per-call and global configuration field.
 // Mirrors OptionsShape at src/jostraca.ts:99-153.
 type Options struct {
-	Folder   string
-	Meta     map[string]any
-	FS       FS
-	Now      func() int64
-	Log      Log
-	Debug    string
+	Folder string
+	Meta   map[string]any
+	FS     FS
+	Now    func() int64
+	Log    Log
+
+	// Debug is TS's `debug`, and holds the same values: false switches
+	// callsite recording off, true or a non-empty string switches it on,
+	// and nil or "" is not supplied, so it inherits the global value. A
+	// recorded callsite is a Cmp's name on its node. Nil all the way down
+	// is off, where TS's omitted debug is the string "." and so on.
+	Debug any
+
 	Existing Existing
 	Model    map[string]any
 	Build    *bool
@@ -83,11 +90,21 @@ type Control struct {
 func (c Control) Duplicate() bool { return !c.NoDuplicate }
 
 type CmpOptions struct {
-	Copy CopyCmpOptions
+	Copy    CopyCmpOptions
+	Project ProjectCmpOptions
 }
 
 type CopyCmpOptions struct {
 	Ignore []*regexp.Regexp
+}
+
+// ProjectCmpOptions is TS's `cmp.Project`.
+type ProjectCmpOptions struct {
+	// Filter is asked about each component a Project is about to define
+	// directly, and every Project in the run asks it. A child it answers
+	// false for is never defined: it makes no node and its body does not
+	// run. Nil defines every child. See FilterFunc for what it is told.
+	Filter FilterFunc
 }
 
 type NameOptions struct {
@@ -181,7 +198,7 @@ func OptionsFromMap(m map[string]any) (Options, error) {
 	if v, ok := m["folder"].(string); ok {
 		o.Folder = v
 	}
-	if v, ok := m["debug"].(string); ok {
+	if v, ok := m["debug"]; ok && v != nil {
 		o.Debug = v
 	}
 	if v, ok := m["mem"].(bool); ok {
@@ -277,7 +294,7 @@ var optionsSchema = shape.MustShape(map[string]any{
 	"log": shape.Skip(shape.Fault(
 		`Value "$VALUE" for property "$PATH" is not a logger with a debug function`,
 		shape.Check(isLogOption))),
-	"debug":    shape.Skip(shape.String),
+	"debug":    shape.Skip(shape.Check(isDebugOption)),
 	"exclude":  shape.Skip(shape.Boolean),
 	"existing": map[string]any{"txt": map[string]any{}, "bin": map[string]any{}},
 	"model":    shape.Skip(map[string]any{}),
@@ -290,6 +307,7 @@ var optionsSchema = shape.MustShape(map[string]any{
 		"Copy": map[string]any{"ignore": []any{shape.Fault(
 			`Value "$VALUE" for property "$PATH" satisfies 0 of: String, RegExp; the count must be 1.`,
 			shape.Check(isIgnoreEntry))}},
+		"Project": map[string]any{"filter": shape.Skip(shape.Function)},
 	},
 	"control": map[string]any{
 		"dryrun":    shape.Skip(shape.Boolean),
@@ -337,6 +355,40 @@ func isLogOption(v any, _ *shape.Update, _ *shape.State) bool {
 	}
 	_, ok := v.(Log)
 	return ok
+}
+
+// isDebugOption is TS's Nof(1, String, Boolean), worded as TS words it.
+// TS reports an empty string as a string error rather than as the count,
+// and the Go Nof reports the count for both, so one check carries both
+// texts.
+func isDebugOption(v any, u *shape.Update, _ *shape.State) bool {
+	switch x := v.(type) {
+	case bool:
+		return true
+	case string:
+		if x != "" {
+			return true
+		}
+		u.Err = `Validation failed for property "$PATH" with string "" because an empty string is not allowed.`
+		return false
+	}
+	u.Err = `Value "$VALUE" for property "$PATH" satisfies 0 of: String, Boolean; the count must be 1.`
+	return false
+}
+
+// debugOn is whether a resolved Debug records callsites: JavaScript's
+// truthiness, as TS tests `ctx$.debug`.
+func debugOn(v any) bool {
+	return jsTruthy(v)
+}
+
+// debugSupplied is whether a per-call Debug overrides the global one:
+// nil and "" are the zero values that mean "not supplied".
+func debugSupplied(v any) bool {
+	if s, ok := v.(string); ok {
+		return s != ""
+	}
+	return v != nil
 }
 
 func isIgnoreEntry(v any, _ *shape.Update, _ *shape.State) bool {
@@ -454,9 +506,22 @@ func decodeControl(m map[string]any) Control {
 }
 
 // decodeCmp compiles each cmp.Copy.ignore entry: a string is a regular
-// expression source, and a *regexp.Regexp is used as it is.
+// expression source, and a *regexp.Regexp is used as it is. A
+// cmp.Project.filter is a FilterFunc, named or not.
 func decodeCmp(m map[string]any) (CmpOptions, error) {
 	var c CmpOptions
+	if pm, ok := m["Project"].(map[string]any); ok {
+		switch f := pm["filter"].(type) {
+		case nil:
+		case FilterFunc:
+			c.Project.Filter = f
+		case func(string, string) bool:
+			c.Project.Filter = f
+		default:
+			return CmpOptions{}, fmt.Errorf("Jostraca Options: property "+
+				"\"cmp.Project.filter\" must be a FilterFunc, got %T", f)
+		}
+	}
 	cm, _ := m["Copy"].(map[string]any)
 	ig, _ := cm["ignore"].([]any)
 	for _, p := range ig {
@@ -529,8 +594,15 @@ func mergeOptions(global, call Options) Options {
 	if call.Log != nil {
 		out.Log = call.Log
 	}
-	if call.Debug != "" {
+	// Unlike the plain-bool flags below, a per-call false is supplied, so
+	// it switches off a global Debug, as TS's `debug: false` does.
+	if debugSupplied(call.Debug) {
 		out.Debug = call.Debug
+	}
+	// A per-call Project filter replaces the global one, which TS's deep
+	// merge of `cmp` also does. The rest of a per-call Cmp is dropped.
+	if call.Cmp.Project.Filter != nil {
+		out.Cmp.Project.Filter = call.Cmp.Project.Filter
 	}
 	if call.Model != nil {
 		out.Model = call.Model

@@ -7,7 +7,7 @@ import (
 
 // Version is the released version of the Go module. It is kept in sync
 // with the canonical TypeScript package version by `make publish-go`.
-const Version = "0.42.0"
+const Version = "0.43.0"
 
 // J is the receiver-shadowing builder. Each component method on *J
 // allocates a child *J bound to the current node frame and passes it to
@@ -28,7 +28,9 @@ type jstate struct {
 	model  map[string]any
 	log    Log
 	meta   map[string]any
-	debug  string
+
+	// debug is whether a Cmp records its name on its node.
+	debug bool
 
 	// mem is the instance's in-memory volume, on the state New builds
 	// when the global Mem is on. Generate calls share it.
@@ -86,7 +88,7 @@ func newJstateFromOptions(o Options) *jstate {
 	}
 	st.model = o.Model
 	st.meta = o.Meta
-	st.debug = o.Debug
+	st.debug = debugOn(o.Debug)
 	st.fs = o.FS
 
 	// Defaulted HERE, not in the file handler, so the define-time checks

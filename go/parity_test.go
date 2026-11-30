@@ -590,6 +590,22 @@ var scenarioRunners = map[string]func(j *J){
 			j.File("y.txt", func(j *J) { j.Content("y") })
 		})
 	},
+	// Cmp.Project.Filter, from scenarioOptions: every Project asks it
+	// about its direct children only, so deep/skip-deep.txt is written.
+	"project_filter": func(j *J) {
+		j.Project(ProjectProps{Folder: "p"}, func(j *J) {
+			j.Folder("keep", func(j *J) { j.File("a.txt", func(j *J) { j.Content("a") }) })
+			j.Folder("skip", func(j *J) { j.File("b.txt", func(j *J) { j.Content("b") }) })
+			j.File("skip.txt", func(j *J) { j.Content("s") })
+			j.File("top.txt", func(j *J) { j.Content("t") })
+			j.Project(ProjectProps{Name: "inner", Folder: "q"}, func(j *J) {
+				j.File("skip-inner.txt", func(j *J) { j.Content("si") })
+				j.Folder("deep", func(j *J) {
+					j.File("skip-deep.txt", func(j *J) { j.Content("sd") })
+				})
+			})
+		})
+	},
 	// A Fragment is templated once.
 	"frag_double_template": func(j *J) {
 		j.Project(ProjectProps{Folder: "app"}, func(j *J) {
@@ -1005,6 +1021,12 @@ func scenarioOptions(scenario string) []Option {
 		}
 	case "absolute_paths":
 		return []Option{WithFolder("/top")}
+	case "project_filter":
+		return []Option{func(o *Options) {
+			o.Cmp.Project.Filter = func(_, name string) bool {
+				return !strings.HasPrefix(name, "skip")
+			}
+		}}
 	}
 	return nil
 }

@@ -24,7 +24,10 @@ import {
   CopyFiles,
   Inject,
   Copy,
+  Line,
+  Slot,
   cmp,
+  cmpTree,
 } from '../'
 
 
@@ -397,6 +400,235 @@ describe('generate', () => {
         { message: 'Jostraca Options: Value "{info:info}" for property "log" ' +
           'is not a logger with a debug function' })
       Jostraca({ log: { debug: () => { } } as any })
+    })
+
+  })
+
+
+
+  // `cmp.Project.filter` is asked about each component a Project is about
+  // to define directly. One it answers falsy for is never defined: no
+  // node, no output, and its body does not run. Go twins in
+  // go/project_filter_test.go.
+  describe('project-filter', () => {
+
+    // The files a run wrote, and the tree it defined, kept by a component
+    // placed after the root.
+    const run = async (opts: any, root: () => void, gopts?: any) => {
+      const kept: any = {}
+      const Keep = cmp(function Keep(props: any) {
+        kept.root = props.ctx$.root
+      })
+      const res: any = await Jostraca({
+        mem: true, folder: '/out', now: () => START_TIME, ...(gopts || {}),
+      }).generate(opts, () => {
+        root()
+        Keep({})
+      })
+      const vol = res.vol().toJSON()
+      const files = Object.keys(vol)
+        .filter((k: string) => k.startsWith('/out/') && !k.includes('/.jostraca/')).sort()
+      return { files, vol, root: kept.root }
+    }
+
+    const filter = (fn: (call: any) => unknown) => ({ cmp: { Project: { filter: fn } } })
+
+    test('a-refused-child-is-never-defined', async () => {
+      const ran: string[] = []
+      const { files, root } = await run(filter(({ props }) => 'b' !== props.name),
+        () => Project({ folder: 'p' }, () => {
+          Folder({ name: 'a' }, () => {
+            ran.push('a')
+            File({ name: 'x.txt' }, () => Content('A'))
+          })
+          Folder({ name: 'b' }, () => {
+            ran.push('b')
+            File({ name: 'x.txt' }, () => Content('B'))
+          })
+        }))
+      Assert.deepEqual(ran, ['a'])
+      Assert.deepEqual(files, ['/out/p/a/x.txt'])
+      Assert.deepEqual(root.children[0].children.map((n: any) => n.name), ['a'])
+    })
+
+    test('a-falsy-answer-refuses-and-a-truthy-one-keeps', async () => {
+      const root = () => Project({}, () => File({ name: 'a.txt' }, () => Content('A')))
+      for (const answer of [false, undefined, null, 0, '']) {
+        Assert.deepEqual((await run(filter(() => answer), root)).files, [], String(answer))
+      }
+      for (const answer of [true, 1, 'yes', {}]) {
+        Assert.deepEqual((await run(filter(() => answer), root)).files, ['/out/a.txt'],
+          String(answer))
+      }
+    })
+
+    test('only-the-direct-children-of-a-project-are-asked', async () => {
+      const asked: string[] = []
+      await run(filter(({ component, props }) =>
+        asked.push(component.name + ':' + props.name)), () => {
+          File({ name: 'top.txt' }, () => Content('T'))
+          Project({}, () => {
+            Folder({ name: 'a' }, () => File({ name: 'x.txt' }, () => Content('X')))
+            File({ name: 'y.txt' }, () => Content('Y'))
+          })
+        })
+      Assert.deepEqual(asked, ['Folder:a', 'File:y.txt'])
+    })
+
+    test('the-filter-is-asked-with-the-call', async () => {
+      const calls: any[] = []
+      const Target = cmp(function Target(props: any) {
+        File({ name: props.target + '.txt' }, () => Content(props.target))
+      })
+      const body = () => Content('A')
+      const { files } = await run(filter((call) => {
+        calls.push({ ...call, ctx: 'ctx$' in call.props })
+        return true
+      }), () => Project({}, () => {
+        File({ name: 'a.txt' }, body)
+        Target({ target: 'go' })
+        Copy({ from: '/src/c.txt' })
+        Line('x')
+      }), { vol: { '/src/c.txt': 'C' } })
+      Assert.deepEqual(calls.map((c) => c.component.name),
+        ['File', 'Target', 'CopyFiles', 'Line'])
+      Assert.equal(calls[0].props.name, 'a.txt')
+      Assert.equal(calls[0].children, body)
+      Assert.equal(calls[1].props.target, 'go')
+      Assert.equal(calls[1].children, null)
+      Assert.equal(calls[3].props.arg, 'x')
+      Assert.deepEqual(calls.map((c) => c.ctx), [true, true, true, true])
+      Assert.deepEqual(files, ['/out/a.txt', '/out/c.txt', '/out/go.txt'])
+    })
+
+    // A refused child is never checked either, since cmp() asks the filter
+    // before the component validates its props: a refused Inject with half
+    // a marker pair, or a refused Fragment or CopyFiles with no source,
+    // cannot fail the run. And each child is asked about once.
+    test('a-refused-child-is-not-checked', async () => {
+      const asked: Record<string, number> = {}
+      const { vol } = await run(filter(({ component, props }) => {
+        const key = component.name + ':' + (props.name ?? props.to ?? '')
+        asked[key] = (asked[key] ?? 0) + 1
+        return 'File' === component.name || 'ok.txt' === props.name
+      }), () => Project({}, () => {
+        Inject({ name: 'bad.txt', markers: ['x', ''] }, () => Content('X'))
+        Fragment({ from: '/nope.txt' })
+        CopyFiles({ from: '/nope.txt', to: 'c.txt' })
+        Inject({ name: 'ok.txt' }, () => Content('NEW'))
+        File({ name: 'a.txt' }, () => Content('A'))
+      }), { vol: { '/out/ok.txt': 'a\n#--START--#\nold\n#--END--#\nz\n' } })
+      Assert.deepEqual(asked, {
+        'Inject:bad.txt': 1, 'Fragment:': 1, 'CopyFiles:c.txt': 1,
+        'Inject:ok.txt': 1, 'File:a.txt': 1,
+      })
+      Assert.equal(vol['/out/ok.txt'], 'a\n#--START--#\nNEW\n#--END--#\nz\n')
+    })
+
+    test('every-project-asks-it', async () => {
+      const asked: string[] = []
+      const { files } = await run(filter(({ component, props }) => {
+        asked.push(component.name + ':' + (props.name ?? props.folder))
+        return 'skip.txt' !== props.name
+      }), () => Project({}, () => {
+        Project({ folder: 'inner' }, () => {
+          File({ name: 'keep.txt' }, () => Content('K'))
+          File({ name: 'skip.txt' }, () => Content('S'))
+        })
+        File({ name: 'skip.txt' }, () => Content('S'))
+      }))
+      Assert.deepEqual(asked,
+        ['Project:inner', 'File:keep.txt', 'File:skip.txt', 'File:skip.txt'])
+      Assert.deepEqual(files, ['/out/inner/keep.txt'])
+    })
+
+    test('a-per-call-filter-replaces-the-global-one', async () => {
+      const root = () => Project({}, () => {
+        File({ name: 'a.txt' }, () => Content('A'))
+        File({ name: 'b.txt' }, () => Content('B'))
+      })
+      const global = filter(({ props }) => 'a.txt' === props.name)
+      const call = filter(({ props }) => 'b.txt' === props.name)
+      Assert.deepEqual((await run({}, root)).files, ['/out/a.txt', '/out/b.txt'])
+      Assert.deepEqual((await run({}, root, global)).files, ['/out/a.txt'])
+      Assert.deepEqual((await run(call, root, global)).files, ['/out/b.txt'])
+    })
+
+    // A Fragment's own filter still decides its children inside a Project
+    // that has one: the two filters belong to two nodes.
+    test('a-fragment-still-fills-its-own-slots', async () => {
+      const { vol } = await run(filter(({ component }) => 'File' === component.name),
+        () => Project({}, () => File({ name: 'a.txt' }, () =>
+          Fragment({ from: '/tm/f.txt' }, () => {
+            Slot({ name: 's' }, () => Content('S'))
+            Content('D')
+          }))),
+        { vol: { '/tm/f.txt': '<[SLOT:s]>|<[SLOT]>' } })
+      Assert.equal(vol['/out/a.txt'], 'S|D')
+    })
+
+    test('a-component-tree-is-filtered-the-same-way', async () => {
+      const { files } = await run(filter(({ props }) => 'b' !== props.name), cmpTree({
+        cmp: 'Project', props: {}, children: [
+          { cmp: 'Folder', props: { name: 'a' }, children: [{ cmp: 'File', props: { name: 'x.txt' } }] },
+          { cmp: 'Folder', props: { name: 'b' }, children: [{ cmp: 'File', props: { name: 'x.txt' } }] },
+        ],
+      }) as () => void)
+      Assert.deepEqual(files, ['/out/a/x.txt'])
+    })
+
+  })
+
+
+
+  // `debug` decides whether each component's node records where the
+  // component was called, as a stack trace in `meta.debug.callsite`.
+  // Omitted, it is the string '.', so on; `false` switches it off. Go
+  // twins in go/debug_option_test.go.
+  describe('debug', () => {
+
+    // The kinds of the nodes that recorded a callsite, in tree order.
+    const recorded = async (opts: any, gopts?: any) => {
+      const kept: any = {}
+      const Keep = cmp(function Keep(props: any) {
+        kept.root = props.ctx$.root
+      })
+      await Jostraca({ mem: true, folder: '/out', now: () => START_TIME, ...(gopts || {}) })
+        .generate(opts, () => {
+          Project({}, () => File({ name: 'a.txt' }, () => Content('A')))
+          Keep({})
+        })
+      const kinds: string[] = []
+      const walk = (node: any) => {
+        if ('string' === typeof node.meta.debug?.callsite) {
+          kinds.push(node.kind)
+        }
+        for (const child of node.children) {
+          walk(child)
+        }
+      }
+      walk(kept.root)
+      return { kinds, root: kept.root }
+    }
+
+    const ALL = ['project', 'file', 'content', 'none']
+
+    test('every-node-records-its-callsite-by-default', async () => {
+      const { kinds, root } = await recorded({})
+      Assert.deepEqual(kinds, ALL)
+      Assert.ok(root.children[0].meta.debug.callsite.startsWith('Error: component: Project\n'))
+    })
+
+    test('false-records-none-and-true-or-a-string-records-all', async () => {
+      Assert.deepEqual((await recorded({ debug: false })).kinds, [])
+      Assert.deepEqual((await recorded({ debug: true })).kinds, ALL)
+      Assert.deepEqual((await recorded({ debug: 'trace' })).kinds, ALL)
+    })
+
+    test('a-per-call-debug-beats-the-global-one', async () => {
+      Assert.deepEqual((await recorded({}, { debug: false })).kinds, [])
+      Assert.deepEqual((await recorded({ debug: true }, { debug: false })).kinds, ALL)
+      Assert.deepEqual((await recorded({ debug: false }, { debug: 'trace' })).kinds, [])
     })
 
   })

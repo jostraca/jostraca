@@ -193,8 +193,9 @@ non-nil zero-length slice, so filter on `v != nil` rather than
 ### Make a reusable component
 
 Define a plain function taking `*J` and call it directly — that is the
-idiomatic component. The `Cmp` wrapper exists mainly for debug call-site
-attribution when `Options.Debug` is set:
+idiomatic component. The `Cmp` wrapper gives it a node and a name: a
+project filter (`Options.Cmp.Project.Filter`) is told that name, and
+`Options.Debug` records it on the node:
 
 ```go
 func GoStruct(j *jostraca.J, name string, fields []string) {
@@ -360,11 +361,25 @@ same logical input:
   for longer than that claim was true.)
 - The `Point*` orchestration utility is not ported (deferred to a future
   sub-package).
-- **`mergeOptions` drops per-call `Cmp` and `Name`.** It copies `Folder`,
-  `Meta`, `FS`, `Now`, `Log`, `Debug`, `Model`, `Build`, `Mem`, `Vol`,
-  `Existing`, `Control` and `Exclude`, and there is no `WithCmp`, so the
-  only route to `Options.Cmp.Copy.Ignore` is a hand-written option closure
-  passed to `New`. TypeScript has no equivalent hole.
+- **`mergeOptions` drops per-call `Cmp.Copy` and `Name`.** It copies
+  `Folder`, `Meta`, `FS`, `Now`, `Log`, `Debug`, `Model`, `Build`, `Mem`,
+  `Vol`, `Existing`, `Control`, `Exclude` and `Cmp.Project.Filter`, and
+  there is no `WithCmp`, so the only route to `Options.Cmp.Copy.Ignore` is
+  a hand-written option closure passed to `New`. TypeScript has no
+  equivalent hole.
+- `Options.Debug` holds TS's `debug` values (`false`, `true` or a
+  non-empty string; nil and `""` are not supplied), but what it records
+  differs: the name a `Cmp` was given, on that `Cmp`'s node alone, where
+  TS records a stack trace on every node. Nil, the zero value, is off
+  here; TS's omitted `debug` is the string `"."` and so on. Neither port
+  puts a recorded callsite in an error. Pinned by `TestDebugValues`.
+- `Options.Cmp.Project.Filter` is a `FilterFunc`, told the child's kind
+  and name as a Fragment's filter is, where TS's `cmp.Project.filter` is
+  told the whole call: props, children and component. A `Content` and a
+  `Line` both report `content`, and a `ListItems` reports `none` with no
+  name, where TS names each component; a `Cmp` reports its own name.
+  Which children are defined, and so the output, is the same on both
+  sides, pinned by the `project_filter` parity snapshot.
 - A user component that *wraps* a `Slot` is broken in TS today (the slot
   name is never collected and the marker survives verbatim), and Go matches
   it: `J.Cmp` allocates a node and passes through the Fragment filter as
