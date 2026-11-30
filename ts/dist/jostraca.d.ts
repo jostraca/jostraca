@@ -1,4 +1,4 @@
-import type { Node, Component, CmpContext, CmpProps, CmpChild, CmpChildren, JostracaResult, CheckDrift, CheckResult } from './types';
+import type { Node, Component, CmpContext, CmpCall, CmpProps, CmpChild, CmpChildren, ProjectFilter, JostracaResult, CheckDrift, CheckResult } from './types';
 import { BuildContext } from './build/BuildContext';
 import { each, get, getx, camelify, snakify, kebabify, cmap, vmap, deep, omap, names, template, escre, indent, isbincontent, isbinext, partify, lcf, ucf } from './util/basic';
 import * as PointUtil from './util/point';
@@ -43,7 +43,7 @@ declare const OptionsShape: {
         fs: any;
         now: any;
         log: any;
-        debug: string | undefined;
+        debug: string | boolean | undefined;
         exclude: boolean | undefined;
         existing: {
             txt: {};
@@ -56,6 +56,9 @@ declare const OptionsShape: {
         cmp: {
             Copy: {
                 ignore: any[];
+            };
+            Project: {
+                filter: ProjectFilter | undefined;
             };
         };
         control: {
@@ -80,7 +83,7 @@ declare const OptionsShape: {
         fs: any;
         now: any;
         log: any;
-        debug: string | undefined;
+        debug: string | boolean | undefined;
         exclude: boolean | undefined;
         existing: {
             txt: {};
@@ -93,6 +96,9 @@ declare const OptionsShape: {
         cmp: {
             Copy: {
                 ignore: any[];
+            };
+            Project: {
+                filter: ProjectFilter | undefined;
             };
         };
         control: {
@@ -117,7 +123,7 @@ declare const OptionsShape: {
         fs: any;
         now: any;
         log: any;
-        debug: string | undefined;
+        debug: string | boolean | undefined;
         exclude: boolean | undefined;
         existing: {
             txt: {};
@@ -130,6 +136,9 @@ declare const OptionsShape: {
         cmp: {
             Copy: {
                 ignore: any[];
+            };
+            Project: {
+                filter: ProjectFilter | undefined;
             };
         };
         control: {
@@ -155,7 +164,7 @@ declare const OptionsShape: {
         fs: any;
         now: any;
         log: any;
-        debug: string | undefined;
+        debug: string | boolean | undefined;
         exclude: boolean | undefined;
         existing: {
             txt: {};
@@ -168,6 +177,9 @@ declare const OptionsShape: {
         cmp: {
             Copy: {
                 ignore: any[];
+            };
+            Project: {
+                filter: ProjectFilter | undefined;
             };
         };
         control: {
@@ -196,7 +208,7 @@ declare const OptionsShape: {
         readonly fs: any;
         readonly now: any;
         readonly log: any;
-        readonly debug: import("shape").Node<string | undefined>;
+        readonly debug: import("shape").Node<BooleanConstructor | StringConstructor | undefined>;
         readonly exclude: import("shape").Node<BooleanConstructor | undefined>;
         readonly existing: {
             txt: {};
@@ -209,6 +221,9 @@ declare const OptionsShape: {
         readonly cmp: {
             Copy: {
                 ignore: any[];
+            };
+            Project: {
+                filter: ProjectFilter | undefined;
             };
         };
         readonly control: {
@@ -327,5 +342,5 @@ declare function Jostraca(gopts_in?: JostracaOptions | {}): {
     check: (opts: JostracaOptions | {}, root: Function) => Promise<CheckResult>;
 };
 declare function cmp<P = any, Arg = never, Child = never>(component: (props: CmpProps<P>, children?: any) => any): Component<P, Arg, Child>;
-export type { JostracaResult, JostracaOptions, CheckDrift, CheckResult, Component, CmpContext, CmpProps, CmpChild, CmpChildren, Node, Existing, CmpTreeNode, CmpTreeOptions, ProjectProps, FolderProps, FileProps, ContentProps, LineProps, SlotProps, InjectProps, FragmentProps, CopyFilesProps, ListItemsProps, ListItemProps, CopyProps, ListProps, };
+export type { JostracaResult, JostracaOptions, CheckDrift, CheckResult, Component, CmpContext, CmpCall, CmpProps, CmpChild, CmpChildren, ProjectFilter, Node, Existing, CmpTreeNode, CmpTreeOptions, ProjectProps, FolderProps, FileProps, ContentProps, LineProps, SlotProps, InjectProps, FragmentProps, CopyFilesProps, ListItemsProps, ListItemProps, CopyProps, ListProps, };
 export { Jostraca, BuildContext, cmp, each, get, getx, camelify, snakify, kebabify, cmap, vmap, names, template, escre, indent, isbincontent, isbinext, partify, lcf, ucf, deep, omap, Project, Content, File, Inject, Fragment, Folder, Line, Slot, CopyFiles, ListItems, Copy, List, PointUtil, DiffUtil, cmpTree, TREE_CMP, };

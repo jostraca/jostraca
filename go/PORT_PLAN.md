@@ -1126,6 +1126,8 @@ Every error returned by an op is wrapped once in `NodeError` (§4.6). `wrap` is 
 
 When `Options.Debug != ""`, components stash a callsite string into `node.Meta["callsite"]` (similar to TS `err.callsite` at `:339-341`). `wrap` reads it and surfaces it via `NodeError.Callsite`. Without debug, the field stays empty.
 
+**As built.** `Options.Debug` is `any` and holds TS's `debug` values: `false`, `true` or a non-empty string, with nil and `""` meaning not supplied, so a per-call `false` switches a global value off. It is resolved once, by JS truthiness, into `jstate.debug`, and only `J.Cmp` records: its name, not a stack. `wrap` keeps the innermost failing node, which is never a `Cmp`'s, so `NodeError.Callsite` is empty in practice, as TS's `err.callsite` is. Nil is off, where TS's omitted `debug` is `'.'` and on; `docs/reference-go.md` states both differences.
+
 #### 6.5 `buildCtx`
 
 The Go peer of TS `BuildContext`:
@@ -2746,6 +2748,7 @@ Each `Generate` also collects the entries it raised on its own state and, after 
 **Go.** `Filter func(componentKind, name string) bool`.
 **Reason.** TS only ever uses `component.name` and `props.name` from the callback (`src/cmp/Fragment.ts:51, 58, 69`); the simpler signature captures actual usage and avoids exposing component reflection.
 **Mitigation.** §5.3's `Slot` and `Fragment` sketches illustrate usage. `J.Cmp` users who want a richer filter can pass any closure that captures local context.
+**As built.** The signature is now public as well: TS's `cmp.Project.filter` option is `Options.Cmp.Project.Filter`, a `FilterFunc` each Project node carries, so the existing `filtered`/`filteredKind` checks apply it to the Project's direct children. A `Cmp` node takes the name it was given as its `Name`, which is what a filter is told for it (TS tells it `component.name`); the name joins no path. The output is pinned by the `project_filter` parity snapshot, and the narrowing is stated in `docs/reference-go.md`.
 
 #### D12. `JOSTRACA_PROTECT` semantics narrowed to substring match
 **TS.** Detects the marker via a substring check on file contents.

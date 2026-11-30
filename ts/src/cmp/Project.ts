@@ -32,6 +32,13 @@ const Project = cmp<ProjectProps>(function Project(props, children) {
   node.name = props.name
   node.folder = props.folder
 
+  // cmp() asks the parent's filter before it defines a child, so this
+  // gates the direct children only.
+  const filter = props.ctx$.opts?.cmp?.Project?.filter
+  if (null != filter) {
+    node.filter = (call) => filter(call)
+  }
+
   each(children, { call: true, args: props })
 })
 

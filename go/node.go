@@ -50,9 +50,17 @@ type Node struct {
 	After    *AfterRef
 }
 
-// FilterFunc is consumed by Fragment to decide which Slot children to
-// replay during template streaming. The signature is narrowed from the
-// loose TS form (PORT_PLAN §14 D11).
+// FilterFunc is asked before each child of a node is defined, and a child
+// it answers false for is not defined. A Fragment sets one to replay its
+// Slot children, and each Project takes ProjectCmpOptions.Filter.
+//
+// It is told the child's kind, as a node names it ("folder", "file",
+// "content" for a Content or a Line, "none" for a Cmp or a ListItems),
+// and its name: a Folder, File, Inject or Slot name, a Content or Line
+// Name, a CopyFiles To, or the name given to Cmp. A Fragment or a
+// ListItems has none. TS hands its filter the whole call instead, props,
+// children and component; the signature is narrowed from that (PORT_PLAN
+// §14 D11).
 type FilterFunc func(componentKind, name string) bool
 
 // AfterRef is a small queue marker used by CopyOp to schedule a

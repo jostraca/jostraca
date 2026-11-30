@@ -1219,6 +1219,26 @@ async function main() {
     Project({ folder: 'b' }, () => File({ name: 'y.txt' }, () => Content('y')))
   })
 
+  // `cmp.Project.filter`: every Project asks it about its direct children
+  // only, so `deep/skip-deep.txt` is written. The filter reads the child's
+  // name, which both ports hand it in the same form. The function does not
+  // survive JSON, so `opts` records an empty `Project`; Go's
+  // scenarioOptions supplies the same filter.
+  await snapshot('project_filter', {
+    cmp: { Project: { filter: ({ props }) => !String(props.name ?? '').startsWith('skip') } },
+  }, () => {
+    Project({ folder: 'p' }, () => {
+      Folder({ name: 'keep' }, () => File({ name: 'a.txt' }, () => Content('a')))
+      Folder({ name: 'skip' }, () => File({ name: 'b.txt' }, () => Content('b')))
+      File({ name: 'skip.txt' }, () => Content('s'))
+      File({ name: 'top.txt' }, () => Content('t'))
+      Project({ name: 'inner', folder: 'q' }, () => {
+        File({ name: 'skip-inner.txt' }, () => Content('si'))
+        Folder({ name: 'deep' }, () => File({ name: 'skip-deep.txt' }, () => Content('sd')))
+      })
+    })
+  })
+
   // A Fragment is templated once, as Content is: a `$$x$$` arriving in a
   // model value, a replace value or a replace function's return is text.
   await snapshot('frag_double_template', { model: { a: '$$b$$', b: 'X', name: 'N' } }, () => {

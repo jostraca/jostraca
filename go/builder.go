@@ -52,12 +52,16 @@ func (j *J) Project(p ProjectProps, body func(*J)) {
 	}
 	// The node path takes the Project NAME, never its folder, as TS's cmp()
 	// pushes props.name. A File exclude names this path.
+	//
+	// The node's own Filter gates its direct children only, since a child
+	// is asked about by its parent.
 	n := &Node{
 		Kind:   KindProject,
 		Name:   p.Name,
 		Folder: p.Folder,
 		Path:   childPath(j.cur, p.Name),
 		Meta:   map[string]any{},
+		Filter: j.st.opts.Cmp.Project.Filter,
 	}
 	j.attachAndDescend(n, body)
 }
@@ -281,8 +285,11 @@ func (j *J) Cmp(name string, fn func(*J)) {
 		return
 	}
 
+	// Named, so that a filter can tell one component from another as TS's
+	// can by its function. The name joins no path.
 	n := &Node{
 		Kind: KindNone,
+		Name: name,
 		Meta: map[string]any{},
 	}
 	if j.cur != nil {
@@ -292,7 +299,7 @@ func (j *J) Cmp(name string, fn func(*J)) {
 	// TS records the callsite on the component's OWN node
 	// (`node.meta.debug.callsite`), not on its parent, which is where this
 	// used to write it for want of a node to write to.
-	if j.st.opts.Debug != "" {
+	if j.st.debug {
 		n.Meta["callsite"] = name
 	}
 
