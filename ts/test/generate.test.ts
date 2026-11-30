@@ -431,7 +431,7 @@ describe('generate', () => {
       return { files, vol, root: kept.root }
     }
 
-    const filter =(fn: (call: any) => unknown) => ({ cmp: { Project: { filter: fn } } })
+    const filter = (fn: (call: any) => unknown) => ({ cmp: { Project: { filter: fn } } })
 
     test('a-refused-child-is-never-defined', async () => {
       const ran: string[] = []
