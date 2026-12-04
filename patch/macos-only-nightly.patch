@@ -1,0 +1,84 @@
+From dec10a8965e2eba3688cf6a6a1c0f00251939e90 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 19:50:17 +0000
+Subject: [PATCH] Run the macOS jobs only nightly
+
+macOS runners are scarce: on 30 November the macOS legs of both workflows
+waited five minutes for one after every other leg had passed. test.yml and
+go-test.yml now run macOS on new nightly schedules, or on a new dispatch
+that sets macos.
+
+Delivery `issues-2026-12-followups`, task `fu5-macos-nightly`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U3n7wX81R76MSZS5owB2sc
+---
+ .github/workflows/go-test.yml | 13 +++++++++++++
+ .github/workflows/test.yml    | 13 +++++++++++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/.github/workflows/go-test.yml b/.github/workflows/go-test.yml
+index 2bf599f..4e8f64b 100644
+--- a/.github/workflows/go-test.yml
++++ b/.github/workflows/go-test.yml
+@@ -22,6 +22,17 @@ on:
+       - 'go/**'
+       - 'ts/**'
+       - '.github/workflows/go-test.yml'
++  # macOS runners are scarce, and a macOS leg here has waited minutes for
++  # one after every other leg had passed, so macOS runs only on this
++  # schedule, or on a dispatch that sets macos.
++  schedule:
++    - cron: '37 0 * * *'
++  workflow_dispatch:
++    inputs:
++      macos:
++        description: Run the macOS jobs too
++        type: boolean
++        default: false
+ 
+ jobs:
+   # The freshness gate: regenerate the committed parity corpora from
+@@ -68,6 +79,8 @@ jobs:
+       fail-fast: false
+       matrix:
+         os: [ubuntu-latest, macos-latest, windows-latest]
++        exclude:
++          - os: ${{ (github.event_name == 'schedule' || inputs.macos) && 'none' || 'macos-latest' }}
+     defaults:
+       run:
+         working-directory: go
+diff --git a/.github/workflows/test.yml b/.github/workflows/test.yml
+index 3be95b4..f37f62f 100644
+--- a/.github/workflows/test.yml
++++ b/.github/workflows/test.yml
+@@ -5,6 +5,17 @@ on:
+     branches: [main]
+   pull_request:
+     branches: [main]
++  # macOS runners are scarce, and a macOS leg here has waited minutes for
++  # one after every other leg had passed, so macOS runs only on this
++  # schedule, or on a dispatch that sets macos.
++  schedule:
++    - cron: '13 0 * * *'
++  workflow_dispatch:
++    inputs:
++      macos:
++        description: Run the macOS jobs too
++        type: boolean
++        default: false
+ 
+ jobs:
+   test:
+@@ -14,6 +25,8 @@ jobs:
+       matrix:
+         os: [ubuntu-latest, macos-latest, windows-latest]
+         node-version: [24, latest]
++        exclude:
++          - os: ${{ (github.event_name == 'schedule' || inputs.macos) && 'none' || 'macos-latest' }}
+ 
+     # The npm package root is ts/, not the repo root.
+     defaults:
+-- 
+2.43.0
+
