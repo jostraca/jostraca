@@ -1,8 +1,12 @@
-# GitHub Pages builds this directory: docs/ is the site root, every .md
-# beside this file is a page, and the result is
-# https://jostraca.github.io/jostraca/. It is the same documentation set
-# jostraca.org renders and the same files a reader browses on GitHub -- no
-# second copy, so a correction here is live in all three places.
+# Nothing reads this file now. GitHub Pages built docs/ from it, as
+# https://jostraca.github.io/jostraca/, until Pages was switched off for this
+# repository on 2026-12-07. jostraca.org publishes the documentation set from
+# its own list of pages and never opens this file.
+#
+# The settings are kept for a Pages build, should one be switched back on.
+# Such a build fails on the pages as they stand: Jekyll runs every .md here
+# through Liquid, which reads `{%` as the start of a tag even inside a code
+# span.
 #
 # Settings only, deliberately. The behaviour these pages already rely on
 # comes from the plugins GitHub Pages runs by default:
@@ -17,9 +21,9 @@
 # while working perfectly in the GitHub blob view, which is exactly the kind
 # of breakage that goes unnoticed.
 
-# docs/design/ is working material -- plans and the review log -- and this
-# directory is the Pages SITE ROOT, so without this line Jekyll would
-# render 3,169 lines of internal analysis as public pages at
+# docs/design/ is working material -- plans and the review log -- and a
+# Pages build serves this directory as the SITE ROOT, so without this line
+# Jekyll would render 3,169 lines of internal analysis as public pages at
 # /design/PARITY_PLAN.html and friends. They live here for one-directory
 # tidiness, not to be published.
 exclude:

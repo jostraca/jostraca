@@ -54,9 +54,9 @@ build output `dist/`/`dist-test/`, and the `gen/`/`tools/` helper scripts).
 - `ts/test/` — Node test-runner suites; compiled to `ts/dist-test/` before running.
 - `go/` — the Go port and its tests (package `jostraca` at the module root,
   mirroring the layout of `voxgig/util`'s `go/`).
-- `docs/` — the documentation set, and the Pages site root. `docs/STYLE-GUIDE.md`
-  is normative for what is written there; `docs/design/` holds working
-  documents and is exempt (see below).
+- `docs/` — the documentation set, rendered at jostraca.org.
+  `docs/STYLE-GUIDE.md` is normative for what is written there; `docs/design/`
+  holds working documents and is exempt (see below).
 - `test/spec/` — the **shared corpus**: language-neutral TSV cases that both
   stacks assert against (`ts/test/spec.test.ts`, `go/spec_test.go`). This is
   where parity for the pure helpers is pinned; see `test/spec/README.md`.
@@ -116,8 +116,8 @@ to keep in step.
 **`docs/design/` is not documentation.** `PARITY_PLAN.md`, `DEPENDENCY_PLAN.md`
 and `CODE_REVIEW.md` are working documents: analysis that argues with itself,
 cites line numbers, and is revised as the code moves. Neither gate reads them,
-Jekyll does not publish them, and documentation must not cite them — state the
-fact instead, or write it into the page that owns it.
+jostraca.org does not publish them, and documentation must not cite them —
+state the fact instead, or write it into the page that owns it.
 
 The website repository, `jostraca/web`, links to this same guide rather than
 keeping a copy, so there is one statement of the house style for both.
